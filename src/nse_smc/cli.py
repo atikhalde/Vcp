@@ -102,7 +102,7 @@ def cmd_factors(args):
     benchmark = None
     benchmark_error = None
     try:
-        _, benchmark = download_history(args.benchmark, args.start, args.end)
+        benchmark = download_history(args.benchmark, args.start, args.end)
     except Exception as exc:
         benchmark_error = str(exc)
         print(f"Benchmark unavailable ({args.benchmark}): {exc}; relative-strength features will be blank.", file=sys.stderr)
@@ -171,7 +171,7 @@ def cmd_portfolio_backtest(args):
     rules = _portfolio_rules(args)
     benchmark = None
     try:
-        _, benchmark = download_history(args.benchmark, args.start, args.end)
+        benchmark = download_history(args.benchmark, args.start, args.end)
     except Exception as exc:
         if rules.require_relative_strength:
             raise RuntimeError(f"Benchmark {args.benchmark} is required for the default relative-strength filter. Use --no-rs-filter to run without it. Error: {exc}") from exc
@@ -255,7 +255,7 @@ def cmd_scan(args):
     )
     benchmark = None
     try:
-        _, benchmark = download_history(args.benchmark, start, None)
+        benchmark = download_history(args.benchmark, start, None)
     except Exception as exc:
         if scan_rules.require_relative_strength:
             raise RuntimeError(f"Benchmark {args.benchmark} required for live relative-strength filter; use --no-rs-filter to proceed without it: {exc}") from exc
