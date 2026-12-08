@@ -96,6 +96,15 @@ This attempts every symbol in the supplied master; symbols with unusable Yahoo `
 
 Outputs: PDF, `.events.csv` with each observation/outcome, `.factors.csv` with factor bucket rates/returns, and `.failures.csv` with unavailable tickers. Continuous factors are divided into quantiles; the report ranks bucket spreads only when each bucket meets `--min-bucket-n` (default 30). These are descriptive, unadjusted associations—not causal effects or a validated prediction system. Events overlap and stocks co-move; multiple comparisons, survivorship bias, data/coverage issues, liquidity and costs remain. Confirm candidate patterns on a later untouched period before changing strategy rules.
 
+## GitHub Actions workflows
+
+Two workflows are available under **Actions**:
+
+- **BOS-CHoCH Portfolio Backtest** — manually dispatch it with a history start date, optional holdout date and request worker count. It fetches the current NSE master, runs the portfolio simulation, then uploads the PDF/CSV/plot artifacts for 30 days.
+- **NSE BOS-CHoCH Live Scan** — runs on weekdays at 11:00 UTC (16:30 Asia/Kolkata) and can also be manually dispatched. The schedule does not account for NSE holidays. Set repository Actions secrets `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` for scheduled Telegram delivery. Manual runs offer a dry-run option that does not need those secrets. Each run uploads a ticker error log when one exists.
+
+Both jobs fetch the current NSE master at runtime and depend on the NSE and Yahoo endpoints being reachable from GitHub-hosted runners. Yahoo throttling, NSE access restrictions, missing symbols, or absent GitHub secrets can cause a run to fail; inspect its logs/artifacts. The live scan is a post-close daily-bar notification, not an order executor.
+
 ## Post-close Telegram scan
 
 The scanner applies the same default entry filters as the portfolio strategy and also reports bearish structure exit signals (only relevant when held long). Entry messages include signal-close reference stop/target levels, but they are not order instructions: the next session's open can gap, so actual stop/target and quantity must be recalculated after the open. It suppresses the current day's bar before 16:00 Asia/Kolkata as potentially incomplete. Schedule it after the NSE close; Yahoo update timing can still vary. This is not a real-time quote feed, broker integration or order-management system.

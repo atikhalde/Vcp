@@ -1,0 +1,78 @@
+name: BOS-CHoCH Portfolio Backtest
+
+on:
+  workflow_dispatch:
+    inputs:
+      start_date:
+        description: First date of daily history (YYYY-MM-DD)
+        required: true
+        default: '2010-01-01'
+        type: string
+      test_start:
+        description: Optional untouched holdout start date (YYYY-MM-DD)
+        required: false
+        default: '2021-01-01'
+        type: string
+      workers:
+        description: Parallel Yahoo Finance requests
+        required: true
+        default: '3'
+        type: choice
+        options:
+          - '1'
+          - '2'
+          - '3'
+          - '5'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nse-bos-choch-backtest
+  cancel-in-progress: false
+
+jobs:
+  backtest:
+    name: Full NSE portfolio backtest
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install research package
+        run: python -m pip install -e .
+
+      - name: Fetch current NSE equity master
+        run: nse-smc universe --output data/nse_equities.csv
+
+      - name: Run portfolio backtest
+        env:
+          START_DATE: ${{ inputs.start_date }}
+          TEST_START: ${{ inputs.test_start }}
+          WORKERS: ${{ inputs.workers }}
+        run: |
+          args=(--universe data/nse_equities.csv --start "$START_DATE" --workers "$WORKERS" --benchmark '^NSEI' --output reports/nse_smc_portfolio.pdf)
+          if [[ -n "$TEST_START" ]]; then args+=(--test-start "$TEST_START"); fi
+          nse-smc portfolio-backtest "${args[@]}"
+
+      - name: Upload PDF, trades, equity curve, and coverage errors
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nse-bos-choch-backtest-${{ github.run_number }}
+          path: |
+            reports/nse_smc_portfolio.pdf
+            reports/nse_smc_portfolio.equity.csv
+            reports/nse_smc_portfolio.trades.csv
+            reports/nse_smc_portfolio.failures.csv
+            reports/nse_smc_portfolio.equity.png
+          if-no-files-found: warn
+          retention-days: 30
