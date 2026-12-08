@@ -3,6 +3,7 @@ __pycache__/
 .pytest_cache/
 *.py[cod]
 reports/
+data/nse_equities.csv
 .cache/
 
 *.egg-info/

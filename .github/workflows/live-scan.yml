@@ -1,0 +1,62 @@
+name: NSE BOS-CHoCH Live Scan
+
+on:
+  schedule:
+    # 16:30 Asia/Kolkata on weekdays (GitHub cron uses UTC); market holidays are not filtered.
+    - cron: '0 11 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Print alerts without sending Telegram messages
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nse-bos-choch-live-scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    name: Scan latest completed NSE daily bars
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install research package
+        run: python -m pip install -e .
+
+      - name: Fetch current NSE equity master
+        run: nse-smc universe --output data/nse_equities.csv
+
+      - name: Run post-close scan without Telegram
+        if: github.event_name == 'workflow_dispatch' && inputs.dry_run
+        run: nse-smc scan --universe data/nse_equities.csv --workers 5 --dry-run --errors reports/scan_errors.csv
+
+      - name: Run post-close scan and send Telegram alerts
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && !inputs.dry_run)
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: nse-smc scan --universe data/nse_equities.csv --workers 5 --errors reports/scan_errors.csv
+
+      - name: Upload scan error log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nse-live-scan-${{ github.run_number }}
+          path: reports/scan_errors.csv
+          if-no-files-found: ignore
+          retention-days: 14
